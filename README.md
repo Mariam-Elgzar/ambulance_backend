@@ -22,7 +22,7 @@ Backend for an AI system that detects ambulances at traffic lights and logs even
 
 ### 1. Clone and create venv
 ```bash
-git clone https://github.com/YOUR_USERNAME/YOUR_REPO.git
+git clone https://github.com/Mariam-Elgzar/ambulance_backend.git
 cd ambulance_backend
 python -m venv venv
 venv\Scripts\activate      # Windows
