@@ -1,0 +1,44 @@
+# === Python ===
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# === Virtual environment ===
+venv/
+env/
+.venv/
+
+# === Environment / Secrets ===
+.env
+.env.local
+*.key
+*.pem
+
+# === Database ===
+*.db
+*.sqlite
+*.sqlite3
+ambulance.db
+
+# === Uploads / Generated files ===
+uploads/
+detected.jpg
+report.pdf
+report.xlsx
+*.log
+
+# === IDE / OS ===
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# === Jupyter ===
+.ipynb_checkpoints/
