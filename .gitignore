@@ -42,3 +42,29 @@ Thumbs.db
 
 # === Jupyter ===
 .ipynb_checkpoints/
+
+
+# === Python environments / tooling ===
+.tox/
+.nox/
+.ruff_cache/
+.dmypy.json
+
+# === Environment variables ===
+.env.*
+!.env.example
+
+# === Generated files ===
+*.tmp
+*.bak
+*.swp
+
+# === Runtime / application data ===
+instance/
+data/
+temp/
+tmp/
+
+# === Coverage ===
+.coverage.*
+coverage.xml

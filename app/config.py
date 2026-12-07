@@ -12,6 +12,15 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = "nilyqwrgafdezofo"          # الـ App Password (16 حرف بدون مسافات)
     ADMIN_EMAIL: str = "mariamelgzar7234113@gmail.com"            # الإيميل اللي هيستقبل الريبورت
 
+    # === AI API Key ===
+    AI_API_KEY: str = "sk-ai-ambulance-2024-secret-key-change-me"
+
+    # === Kafka ===
+    KAFKA_BOOTSTRAP: str = "localhost:9092"
+    KAFKA_TOPIC_AMBULANCE_EVENTS: str = "ambulance.events"
+    KAFKA_TOPIC_TRAFFIC_UPDATES: str = "traffic.updates"
+    KAFKA_GROUP_ID: str = "ambulance-backend"
+
     class Config:
         env_file = ".env"
 

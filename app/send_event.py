@@ -1,51 +1,113 @@
+"""
+AI Client — يربط مشروع الـ AI بالباك اند.
+استبدلي الكود القديم بالكامل بالنسخة دي.
+"""
+import uuid
 import requests
 from datetime import datetime
 
 BACKEND_URL = "http://127.0.0.1:8000"
+API_KEY = "sk-ai-ambulance-2024-secret-key-change-me" 
 
-# 1. اعمل لوجين (مرة واحدة، وخزني التوكن)
-def login(email, password):
-    res = requests.post(
-        f"{BACKEND_URL}/auth/login",
-        data={"username": email, "password": password}
-    )
-    res.raise_for_status()
-    return res.json()["access_token"]
+HEADERS = {"X-API-Key": API_KEY}
 
 
-# 2. ابعت الحدث لما يكتشف إسعاف
-def send_ambulance_event(token, image_path, location_name=None,
-                         lat=None, lng=None, confidence=None):
-    headers = {"Authorization": f"Bearer {token}"}
-    files = {}
-    data = {}
+# ============================================================
+# 1. Health check
+# ============================================================
+def health():
+    r = requests.get(f"{BACKEND_URL}/ai/health", headers=HEADERS, timeout=5)
+    r.raise_for_status()
+    return r.json()
 
+
+# ============================================================
+# 2. إرسال حدث كامل (مع صورة) — عند اكتشاف إسعاف جديد
+# ============================================================
+def send_event(plate_number, lat, lng, confidence,
+               speed_kmh=None, heading=None,
+               camera_id=None, location_name=None, image_path=None):
+    data = {
+        "plate_number": plate_number,
+        "latitude": str(lat),
+        "longitude": str(lng),
+        "confidence": str(confidence),
+    }
+    if speed_kmh is not None: data["speed_kmh"] = str(speed_kmh)
+    if heading is not None:   data["heading"] = str(heading)
+    if camera_id:             data["camera_id"] = camera_id
+    if location_name:         data["location_name"] = location_name
+
+    files = None
     if image_path:
-        files["image"] = open(image_path, "rb")
-    if location_name:
-        data["location_name"] = location_name
-    if lat is not None:
-        data["latitude"] = str(lat)
-    if lng is not None:
-        data["longitude"] = str(lng)
-    if confidence is not None:
-        data["confidence"] = str(confidence)
+        f = open(image_path, "rb")
+        files = {"image": f}
 
-    res = requests.post(f"{BACKEND_URL}/events/", headers=headers, data=data, files=files)
-    res.raise_for_status()
-    return res.json()
+    try:
+        r = requests.post(
+            f"{BACKEND_URL}/ai/events",
+            headers=HEADERS, data=data, files=files, timeout=10
+        )
+        r.raise_for_status()
+        return r.json()
+    finally:
+        if files:
+            files["image"].close()
 
 
-# مثال: استخدمي ده جوه حلقة الـ YOLO
-if __name__ == "__main__":
-    token = login("admin@test.com", "abc123")
-    # افترضي إن الـ AI حفظ صورة الإسعاف في detected.jpg
-    result = send_ambulance_event(
-        token=token,
-        image_path="app/design4.PNG",
-        location_name="شارع الجمهورية - إشارة 1",
-        lat=30.0444,
-        lng=31.2357,
-        confidence=0.92
+# ============================================================
+# 3. تحديث موقع إسعاف (خفيف — للتردد العالي)
+# ============================================================
+def update_position(plate_number, lat, lng, speed_kmh=None, heading=None):
+    payload = {
+        "latitude": lat,
+        "longitude": lng,
+        "timestamp": datetime.utcnow().isoformat() + "Z",
+    }
+    if speed_kmh is not None: payload["speed_kmh"] = speed_kmh
+    if heading is not None:   payload["heading"] = heading
+
+    r = requests.post(
+        f"{BACKEND_URL}/ai/ambulances/{plate_number}/location",
+        headers=HEADERS, json=payload, timeout=5
     )
-    print("recorded :", result)
+    r.raise_for_status()
+    return r.json()
+
+
+# ============================================================
+# 4. الإبلاغ عن زحمة طريق
+# ============================================================
+def report_congestion(road_id, level, confidence=None, source=None):
+    payload = {"congestion_level": level}
+    if confidence is not None: payload["confidence"] = confidence
+    if source:                 payload["source"] = source
+
+    r = requests.post(
+        f"{BACKEND_URL}/ai/roads/{road_id}/congestion",
+        headers=HEADERS, json=payload, timeout=5
+    )
+    r.raise_for_status()
+    return r.json()
+
+
+# ============================================================
+# مثال للاستخدام
+# ============================================================
+if __name__ == "__main__":
+    print("Health:", health())
+
+    # محاكاة اكتشاف إسعاف
+    result = send_event(
+        plate_number=f"UNKNOWN-{uuid.uuid4().hex[:6]}",
+        lat=30.0444, lng=31.2357,
+        confidence=0.92, speed_kmh=65, heading=90,
+        camera_id="cam_01",
+        location_name="شارع الجمهورية",
+        image_path="app/design4.PNG",
+    )
+    print("Event recorded:", result)
+
+    # تحديث موقع فقط (بدون صورة)
+    pos = update_position("AMB-001", 30.0445, 31.2358, speed_kmh=70, heading=180)
+    print("Position updated:", pos)

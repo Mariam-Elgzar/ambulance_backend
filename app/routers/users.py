@@ -13,7 +13,7 @@ def signup(payload: schemas.UserCreate, db: Session = Depends(get_db)):
    
     existing = db.query(models.User).filter(models.User.email == payload.email).first()
     if existing:
-        raise HTTPException(status_code=400, detail="الإيميل مستخدم بالفعل")
+        raise HTTPException(status_code=400, detail="The email is already used")
 
     new_user = models.User(
         full_name=payload.full_name,

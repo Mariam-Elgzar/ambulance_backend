@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status, Header
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -55,3 +55,9 @@ def require_admin(current_user: models.User = Depends(get_current_user)) -> mode
     if current_user.role != "admin":
         raise HTTPException(status_code=403, detail="require admin role")
     return current_user
+
+def verify_ai_key(x_api_key: str = Header(..., alias="X-API-Key")):
+    """التحقق من الـ API Key بتاع الـ AI."""
+    if x_api_key != settings.AI_API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid AI API key")
+    return True
