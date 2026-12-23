@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard | EgyTraffic AI</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="js/authGuard.js"></script>
+</head>
+<body data-page="dashboard" data-title="Dashboard" data-subtitle="Traffic analytics powered by Power BI">
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+      <main class="page">
+        <section class="powerbi" aria-label="Power BI Dashboard">
+          <div class="powerbi__bar">
+            <a class="btn btn--primary"
+               href="https://app.powerbi.com/groups/me/reports/8414fbf8-1bd3-49db-9efc-282ca835491c?ctid=8ab3a30f-5677-43f4-be86-99877741b7bd&amp;pbi_source=linkShare"
+               target="_blank" rel="noopener noreferrer">
+              <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open Dashboard
+            </a>
+          </div>
+          <iframe class="powerbi__frame"
+                  title="EgyTraffic AI Power BI report"
+                  src="https://app.powerbi.com/reportEmbed?reportId=8414fbf8-1bd3-49db-9efc-282ca835491c&amp;autoAuth=true&amp;ctid=8ab3a30f-5677-43f4-be86-99877741b7bd"
+                  allowfullscreen></iframe>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="js/main.js?v=20261222"></script>
+</body>
+</html>

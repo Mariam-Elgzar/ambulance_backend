@@ -1,0 +1,206 @@
+/* ==========================================================================
+   EgyTraffic AI - vehicles, panel tabs, route recorder
+   ========================================================================== */
+
+/* ---------- Vehicle marker (Leaflet divIcon) ---------- */
+
+.veh-icon {
+  background: none;
+  border: none;
+}
+
+.veh {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--veh-bg);
+  color: var(--veh-fg);
+  border: 3px solid var(--veh-line);
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transition: opacity 0.3s;
+  
+}
+
+.veh[data-status="IDLE"] {
+  opacity: 0.65;
+}
+
+.veh[data-status="ON_SCENE"] {
+  box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.75), 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+/* Pulsing ring = responding with siren */
+.veh[data-status="EN_ROUTE"]::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 14px;
+  border: 2px solid var(--veh-line);
+  animation: veh-siren 1.1s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes veh-siren {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+.popup__icon--square {
+  border-radius: 6px;
+}
+
+/* ---------- Panel tabs ---------- */
+
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.panel-tab:hover {
+  color: var(--text);
+}
+
+.panel-tab[aria-selected="true"] {
+  color: #fff;
+  border-bottom-color: var(--primary);
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+/* ---------- Fleet list ---------- */
+
+.fleet-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  cursor: pointer;
+}
+
+.fleet-item:hover {
+  background: var(--surface-2);
+}
+
+.fleet-item__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--veh-bg);
+  color: var(--veh-fg);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.fleet-item__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fleet-item__title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.fleet-item__dest {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Legend: vehicles ---------- */
+
+.legend__veh {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--veh-bg);
+  color: var(--veh-fg);
+  display: inline-grid;
+  place-items: center;
+  font-size: 9px;
+  flex: none;
+  
+}
+
+.legend__line {
+  width: 18px;
+  height: 0;
+  border-top: 3px dashed #94a3b8;
+  flex: none;
+}
+
+/* ---------- Route recorder (dev tool) ---------- */
+
+#map.map--recording,
+#map.map--recording .leaflet-grab,
+#map.map--recording .leaflet-marker-icon {
+  cursor: crosshair;
+}
+
+.route-recorder {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 650;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+}
+
+.route-recorder[hidden] {
+  display: none;
+}
+
+.route-recorder__text {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

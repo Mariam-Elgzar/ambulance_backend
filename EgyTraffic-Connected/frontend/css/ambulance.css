@@ -1,0 +1,528 @@
+/* ==========================================================================
+   EgyTraffic AI - ambulances, live panel, log, route recorder, shared bits
+   ========================================================================== */
+
+/* ---------- Small shared components ---------- */
+
+.btn--sm {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.btn--icon {
+  padding: 4px 8px;
+}
+
+.btn--danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+
+.btn--danger:hover {
+  background: #dc2f2f;
+  border-color: #dc2f2f;
+}
+
+.badge {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge--zero {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.pill--blue {
+  color: #60a5fa;
+}
+
+.pill--orange {
+  color: #fb923c;
+}
+
+.pill--muted {
+  color: var(--muted);
+}
+
+/* ---------- Ambulance marker (Leaflet divIcon) ---------- */
+
+.veh-icon {
+  background: none;
+  border: none;
+}
+
+/* Transparent marker wrapper: the vehicle itself is drawn as a top-down van. */
+.veh {
+  position: relative;
+  width: 30px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+  transition: opacity 0.3s;
+}
+
+.veh__art {
+  width: 24px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+  transform: rotate(var(--veh-heading, 0deg));
+  transform-origin: center;
+  transition: filter 0.2s;
+}
+
+.veh__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.veh:hover .veh__art {
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7));
+}
+
+.veh__tag {
+  position: absolute;
+  right: -6px;
+  bottom: -2px;
+  z-index: 2;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #0b1220;
+  color: #fff;
+  border: 1px solid #ef4444;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.veh[data-status="IDLE"] {
+  opacity: 0.78;
+}
+
+.veh[data-status="ON_SCENE"] .veh__art {
+  filter: drop-shadow(0 0 4px rgba(234, 179, 8, 0.95));
+}
+
+/* Pulsing ring = responding with siren */
+.veh[data-status="EN_ROUTE"]::after {
+  content: "";
+  position: absolute;
+  inset: 4px 3px;
+  border-radius: 14px;
+  border: 2px solid #ef4444;
+  animation: veh-siren 1.1s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes veh-siren {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+/* Red label above a responding ambulance */
+.veh__label {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-20%);
+  white-space: nowrap;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 3px;
+  border-radius: 0px;
+  background: var(--red);
+  color: #ffffffee;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  background-color: #60a5faad;
+}
+
+.veh__label::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  top: 100%;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--red);
+ 
+}
+
+.veh[data-status="EN_ROUTE"] .veh__label,
+.veh[data-passing="1"] .veh__label,
+.veh[data-just-passed="1"] .veh__label {
+  display: flex;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 9px;
+  letter-spacing: 0.4px;
+}
+
+.veh[data-just-passed="1"] .veh__label {
+  background: #16a34a;
+}
+
+.veh[data-just-passed="1"]::after {
+  content: "";
+  position: absolute;
+  inset: 2px 1px;
+  border-radius: 14px;
+  border: 3px solid #22c55e;
+  animation: veh-siren 0.9s ease-out infinite;
+  pointer-events: none;
+}
+
+.veh__label-icon {
+  width: 26px;
+  height: 17px;
+  flex: none;
+}
+
+/* ---------- Popup extras ---------- */
+
+.popup__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.popup__icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--evt-color);
+  color: #fff;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  flex: none;
+}
+
+.popup__icon--square {
+  border-radius: 6px;
+}
+
+.popup__action {
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* ---------- Operations side panel ---------- */
+
+.ops-panel {
+  position: absolute;
+  top: 72px;
+  right: 12px;
+  width: 350px;
+  max-height: calc(100% - 200px);
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ops-panel[hidden] {
+  display: none;
+}
+
+.ops-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ops-panel__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ops-panel__sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ops-panel__foot {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.panel-tab:hover {
+  color: var(--text);
+}
+
+.panel-tab[aria-selected="true"] {
+  color: #fff;
+  border-bottom-color: var(--primary);
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+.panel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.panel-empty {
+  margin: 0;
+  padding: 20px 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- Ambulance list ---------- */
+
+.fleet-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  cursor: pointer;
+}
+
+.fleet-item:hover {
+  background: var(--surface-2);
+}
+
+.fleet-item__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--veh-bg);
+  color: var(--veh-fg);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.fleet-item__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fleet-item__title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.fleet-item__dest {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Priority log ---------- */
+
+.evt-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 14px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  cursor: pointer;
+}
+
+.evt-item:hover {
+  background: var(--surface-2);
+}
+
+.evt-item.is-resolved {
+  opacity: 0.7;
+}
+
+.evt-item__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--evt-color);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.evt-item__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.evt-item__title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.evt-item__desc {
+  font-size: 12px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.evt-item__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.evt-item__time {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---------- Legend extras ---------- */
+
+.legend__veh {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--red);
+  border: 2px solid var(--red);
+  display: inline-grid;
+  place-items: center;
+  font-size: 8px;
+  flex: none;
+}
+
+.legend__ring {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 3px solid var(--red);
+  flex: none;
+}
+
+/* ---------- Route recorder (dev tool) ---------- */
+
+#map.map--recording,
+#map.map--recording .leaflet-grab,
+#map.map--recording .leaflet-marker-icon {
+  cursor: crosshair;
+}
+
+.route-recorder {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 650;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+}
+
+.route-recorder[hidden] {
+  display: none;
+}
+
+.route-recorder__text {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Mobile / tablet: panel becomes a bottom sheet ---------- */
+
+@media (max-width: 900px) {
+  .ops-panel {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 44px;
+    width: auto;
+    max-height: 50%;
+  }
+}

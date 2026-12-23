@@ -1,137 +1,174 @@
 """
-kafka_client.py
-===============
-Producer + Consumer لـ Kafka.
+Resilient Kafka Producer + Consumer bridged with RealTimeHub.
 
-- Producer: يبعت تحديثات الإشارات/الإسعاف للـ traffic.updates
-- Consumer: يستقبل events من الـ AI على ambulance.events
+- SSE updates are always delivered immediately via RealTimeHub even if Kafka is down.
+- Kafka producer/consumer gracefully degrade and reconnect with backoff.
 """
+from __future__ import annotations
+
 import asyncio
 import json
-from typing import Set
 from datetime import datetime, timezone
-from aiokafka import AIOKafkaProducer, AIOKafkaConsumer
-from sqlalchemy.orm import Session
+from typing import Any, Optional
 
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
+from pydantic import ValidationError
+
+from . import schemas
 from .config import settings
-from .database import SessionLocal
-from . import models
-from .traffic_logic import (
-    register_ambulance,
-    on_ambulance_moved,
-    update_road_congestion,
-)
+from .database import session_scope
+from .logging_config import logger
+from .realtime import realtime_hub
+from .services.ai_service import process_ai_detection
+from .services.traffic_service import traffic_critical_section
+
+_producer: Optional[AIOKafkaProducer] = None
+_producer_lock = asyncio.Lock()
 
 
-sse_subscribers: Set[asyncio.Queue] = set()
-# ============================================================
-# Producer
-# ============================================================
-_producer: AIOKafkaProducer | None = None
-
-
-async def start_producer():
+async def start_producer() -> None:
     global _producer
-    _producer = AIOKafkaProducer(
-        bootstrap_servers=settings.KAFKA_BOOTSTRAP,
-        value_serializer=lambda v: json.dumps(v, default=str).encode("utf-8"),
-    )
-    await _producer.start()
-    print("✅ Kafka producer started")
-
-
-async def stop_producer():
-    global _producer
-    if _producer:
-        await _producer.stop()
-        _producer = None
-        print("🛑 Kafka producer stopped")
-
-
-async def publish_traffic_update(payload: dict):
-    if _producer is None:
-        print("⚠️ Producer not started, skipping publish")
+    if not settings.KAFKA_ENABLED:
+        logger.info("Kafka disabled by configuration; running in direct SSE mode")
         return
-    payload["published_at"] = datetime.now(timezone.utc).isoformat()
-    await _producer.send_and_wait(settings.KAFKA_TOPIC_TRAFFIC_UPDATES, payload)
-    
-    # ✨ جديد: ابعت التحديث لكل الـ SSE Subscribers
-    for queue in list(sse_subscribers):
-        await queue.put(payload)
 
-
-# ============================================================
-# Consumer
-# ============================================================
-async def _handle_ambulance_event(data: dict, db: Session):
-    """
-    معالجة event من الـ AI:
-    1. سجّل الإسعاف
-    2. شوف أقرب إشارة وافتحها
-    3. ابعت تحديث للفرونت
-    """
-    try:
-        plate = data["plate_number"]
-        lat = float(data["latitude"])
-        lng = float(data["longitude"])
-    except KeyError as e:
-        print(f"⚠️ Missing field in event: {e}")
-        return
-    # 1. سجّل/حدّث الإسعاف
-    amb = register_ambulance(
-        plate=plate, lat=lat, lng=lng,
-        is_simulated=False, db=db,
-    )
-
-    # 2. شوف الإشارات
-    traffic_action = on_ambulance_moved(amb, db)
-
-    # 3. ابعت تحديث للفرونت
-    await publish_traffic_update({
-        "type": "ambulance_event",
-        "ambulance": {
-            "plate": plate,
-            "lat": lat,
-            "lng": lng,
-            "confidence": data.get("confidence"),
-        },
-        "traffic_action": traffic_action,
-    })
-
-    print(f"✅ Processed event: {plate} → {traffic_action}")
-
-
-async def consume_ambulance_events():
-    """حلقة استهلاك Kafka — تفضل شغالة طول عمر السيرفر."""
-    consumer = AIOKafkaConsumer(
-        settings.KAFKA_TOPIC_AMBULANCE_EVENTS,
-        bootstrap_servers=settings.KAFKA_BOOTSTRAP,
-        group_id=settings.KAFKA_GROUP_ID,
-        value_deserializer=lambda v: json.loads(v.decode("utf-8")),
-        auto_offset_reset="latest",
-    )
-    
-    try:
-        await consumer.start()
-        print("✅ Kafka consumer started")
-        
-        async for msg in consumer:
-            data = msg.value
-            db = SessionLocal()
-            try:
-                await _handle_ambulance_event(data, db)
-            except Exception as e:
-                print(f"❌ Error handling event: {e}")
-            finally:
-                db.close()
-                
-    except asyncio.CancelledError:
-        print("🛑 Kafka consumer cancelled")
-    except Exception as e:
-        print(f"❌ Kafka consumer error: {e}")
-    finally:
+    async with _producer_lock:
+        if _producer is not None:
+            return
+        producer = AIOKafkaProducer(
+            bootstrap_servers=settings.KAFKA_BOOTSTRAP,
+            value_serializer=lambda v: json.dumps(v, default=str).encode("utf-8"),
+        )
         try:
-            await consumer.stop()
-        except Exception:
-            pass
-        print("🛑 Kafka consumer stopped")
+            await asyncio.wait_for(producer.start(), timeout=5.0)
+            _producer = producer
+            logger.info("Kafka producer started (%s)", settings.KAFKA_BOOTSTRAP)
+        except Exception as exc:
+            logger.warning(
+                "Kafka producer unavailable on startup (%s); continuing without Kafka: %s",
+                settings.KAFKA_BOOTSTRAP,
+                exc,
+            )
+            try:
+                await producer.stop()
+            except Exception:
+                pass
+            _producer = None
+
+
+async def stop_producer() -> None:
+    global _producer
+    async with _producer_lock:
+        if _producer is not None:
+            try:
+                await _producer.stop()
+            except Exception as exc:
+                logger.warning("Error stopping Kafka producer: %s", exc)
+            finally:
+                _producer = None
+                logger.info("Kafka producer stopped")
+
+
+async def publish_traffic_update(payload: dict[str, Any]) -> None:
+    """Broadcast immediately to SSE clients, then forward to Kafka best-effort."""
+    event = dict(payload)
+    event.setdefault("published_at", datetime.now(timezone.utc).isoformat())
+
+    # Always push to in-process SSE hub first so Live Map never breaks if Kafka is down
+    realtime_hub.publish_nowait(event)
+
+    if not settings.KAFKA_ENABLED:
+        return
+
+    if _producer is None:
+        # Attempt lazy reconnect in background without blocking caller long
+        return
+
+    try:
+        await asyncio.wait_for(
+            _producer.send_and_wait(settings.KAFKA_TOPIC_TRAFFIC_UPDATES, event),
+            timeout=2.0,
+        )
+    except Exception as exc:
+        logger.warning("Kafka publish failed (SSE still delivered): %s", exc)
+
+
+async def publish_many(events: list[dict[str, Any]]) -> None:
+    for ev in events:
+        await publish_traffic_update(ev)
+
+
+async def _handle_raw_kafka_message(raw_value: bytes) -> None:
+    try:
+        decoded = raw_value.decode("utf-8")
+        data = json.loads(decoded)
+    except Exception as exc:
+        logger.warning("Skipping malformed Kafka message (invalid UTF-8/JSON): %s", exc)
+        return
+
+    if not isinstance(data, dict):
+        logger.warning("Skipping Kafka message with non-object payload")
+        return
+
+    try:
+        payload = schemas.AIEventIn(**data)
+    except ValidationError as exc:
+        logger.warning("Skipping invalid AI Kafka event payload: %s", exc.errors())
+        return
+
+    with traffic_critical_section():
+        with session_scope() as db:
+            result, events = process_ai_detection(payload, db)
+
+    await publish_many(events)
+    logger.info(
+        "Processed Kafka AI event: tracker=%s status=%s",
+        payload.tracker_id,
+        result.status,
+    )
+
+
+async def consume_ambulance_events() -> None:
+    """Resilient Kafka consumer loop with reconnect backoff and poison-message isolation."""
+    if not settings.KAFKA_ENABLED:
+        return
+
+    backoff = 2
+    while True:
+        consumer = AIOKafkaConsumer(
+            settings.KAFKA_TOPIC_AMBULANCE_EVENTS,
+            bootstrap_servers=settings.KAFKA_BOOTSTRAP,
+            group_id=settings.KAFKA_GROUP_ID,
+            auto_offset_reset="latest",
+        )
+        try:
+            await asyncio.wait_for(consumer.start(), timeout=5.0)
+            logger.info("Kafka consumer started (%s)", settings.KAFKA_TOPIC_AMBULANCE_EVENTS)
+            backoff = 2
+            async for msg in consumer:
+                try:
+                    await _handle_raw_kafka_message(msg.value)
+                except Exception as exc:
+                    logger.exception("Error processing Kafka message: %s", exc)
+        except asyncio.CancelledError:
+            logger.info("Kafka consumer cancelled")
+            raise
+        except Exception as exc:
+            logger.warning(
+                "Kafka consumer connection error (%s); retrying in %ss", exc, backoff
+            )
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 30)
+        finally:
+            try:
+                await asyncio.wait_for(
+                    consumer.stop(),
+                    timeout=5.0,
+                )
+                logger.info("Kafka consumer stopped cleanly")
+
+            except asyncio.TimeoutError:
+                logger.error("Kafka consumer shutdown timed out")
+
+            except Exception:
+                logger.exception("Error stopping Kafka consumer")

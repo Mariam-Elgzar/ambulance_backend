@@ -1,55 +1,35 @@
 import smtplib
 from email.message import EmailMessage
-from datetime import datetime
+from typing import Optional
+
 from .config import settings
+from .logging_config import logger
 
 
-def send_report_email(
-    to_email: str,
-    pdf_bytes: bytes,
-    filename: str,
-    total_events: int,
-    events_today: int,
-) -> None:
-    """
-    Send an email with the PDF report as an attachment.
-    Raises an exception if sending fails.
-    """
-    if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
-        raise RuntimeError(
-            "SMTP is not configured — check .env (SMTP_USER / SMTP_PASSWORD)"
-        )
+def send_alert_email(
+    subject: str,
+    body: str,
+    to_email: Optional[str] = None,
+) -> bool:
+    """Send an operational alert email to admin. Returns True if sent, False if skipped/failed."""
+    recipient = to_email or settings.ADMIN_EMAIL
+    if not recipient or not settings.SMTP_USER or not settings.SMTP_PASSWORD:
+        logger.warning("Skipping admin alert email (%s): SMTP or ADMIN_EMAIL not configured", subject)
+        return False
 
     msg = EmailMessage()
-    msg["Subject"] = f"Ambulance Report — {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC"
+    msg["Subject"] = f"[Ambulance AI Alert] {subject}"
     msg["From"] = settings.SMTP_USER
-    msg["To"] = to_email
-
-    body = f"""\
-Hello,
-
-This is an automated report of ambulance pass-through events.
-
-Summary:
-- Total events: {total_events}
-- Events today: {events_today}
-- Generated at: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC
-
-The full report is attached as a PDF.
-
-— Ambulance AI Backend
-"""
+    msg["To"] = recipient
     msg.set_content(body, subtype="plain", charset="utf-8")
 
-    msg.add_attachment(
-        pdf_bytes,
-        maintype="application",
-        subtype="pdf",
-        filename=filename,
-    )
-
-    # Gmail SMTP
-    with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=30) as server:
-        server.starttls()
-        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-        server.send_message(msg)
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+            server.starttls()
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            server.send_message(msg)
+        logger.info("Admin alert email sent: %s", subject)
+        return True
+    except Exception as exc:
+        logger.error("Failed to send admin alert email (%s): %s", subject, type(exc).__name__)
+        return False

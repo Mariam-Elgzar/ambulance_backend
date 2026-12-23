@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Live Monitor | EgyTraffic AI</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <script src="js/authGuard.js"></script>
+</head>
+<body data-page="monitor" data-title="Live Monitor" data-subtitle="Select any traffic signal for live statistics, camera video, and ambulance activity">
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+      <main class="page">
+        <div class="dash">
+          <section class="dash-toolbar" aria-label="Signal selection and filters">
+            <div class="dash-field dash-field--grow">
+              <label for="dash-signal-select">Select Traffic Signal (All Available Signals)</label>
+              <select id="dash-signal-select"></select>
+            </div>
+            <div class="dash-field">
+              <label for="dash-session-select">Session</label>
+              <select id="dash-session-select">
+                <option value="">Active Session Only</option>
+              </select>
+            </div>
+            <div class="dash-field">
+              <label for="dash-period">Statistics Period</label>
+              <select id="dash-period">
+                <option value="today">Today</option>
+                <option value="last_hour">Last Hour</option>
+                <option value="session">Current Session</option>
+                <option value="all">All Time</option>
+              </select>
+            </div>
+            <div class="dash-field">
+              <label for="dash-source">Data Source Filter</label>
+              <select id="dash-source">
+                <option value="all">All Sources</option>
+                <option value="ai">Real AI Only</option>
+                <option value="simulated">Simulator Only</option>
+              </select>
+            </div>
+            <button class="btn" id="dash-refresh" type="button">
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Refresh
+            </button>
+            <span class="pill pill--muted" id="dash-conn-pill">Connecting...</span>
+          </section>
+
+          <div class="dash-grid">
+            <!-- Signal Status -->
+            <section class="dash-card dash-card--4" aria-label="Signal Status">
+              <div class="dash-card__head">
+                <h2>Traffic Signal Status</h2>
+                <span class="pill pill--muted" id="dash-sig-state">-</span>
+              </div>
+              <dl class="dash-kv">
+                <dt>Signal</dt><dd id="dash-sig-name">-</dd>
+                <dt>Intersection</dt><dd id="dash-sig-inter">-</dd>
+                <dt>Phase / Mode</dt><dd id="dash-sig-phase">-</dd>
+                <dt>Remaining Countdown</dt><dd id="dash-sig-rem">--</dd>
+                <dt>Emergency Priority</dt><dd id="dash-sig-emg">Normal</dd>
+                <dt>Last State Update</dt><dd id="dash-sig-updated">--</dd>
+                <dt>Confirmed Passages</dt><dd id="dash-sig-passages">0</dd>
+                <dt>Last Passage</dt><dd id="dash-sig-last-pass">None</dd>
+              </dl>
+            </section>
+
+            <!-- Python Camera Live Video -->
+            <section class="dash-card dash-card--8" aria-label="Live Python Camera View">
+              <div class="dash-card__head">
+                <h2>Camera Live View <span class="dash-list__sub" id="dash-cam-id"></span></h2>
+                <span class="pill pill--muted" id="dash-cam-status">No Camera</span>
+              </div>
+              <div class="cam-box" id="dash-cam-box">
+                <div class="cam-box__empty" id="dash-cam-empty">
+                  Select a signal to check camera connectivity.
+                </div>
+                <img id="dash-cam-img" alt="Live camera stream" hidden />
+              </div>
+              <div class="dash-list__sub" id="dash-cam-meta">No camera stream active.</div>
+            </section>
+
+            <!-- Live + Cumulative Traffic Statistics -->
+            <section class="dash-card dash-card--12" aria-label="Live Traffic Statistics">
+              <div class="dash-card__head">
+                <h2>Live &amp; Cumulative Traffic Statistics <span class="dash-list__sub" id="dash-stats-mode"></span></h2>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span class="pill pill--muted" id="dash-session-badge">No Active Session</span>
+                  <span class="pill pill--muted" id="dash-stats-source">Waiting AI</span>
+                  <span class="dash-list__sub" id="dash-stats-updated">Last AI update: --</span>
+                </div>
+              </div>
+              <div class="stat-cards">
+                <div class="stat-tile">
+                  <div class="stat-tile__label"><span>Persons</span><i class="fa-solid fa-person" aria-hidden="true"></i></div>
+                  <div class="stat-tile__live" id="d-live-persons">--</div>
+                  <div class="stat-tile__cum">Total: <strong id="d-cum-persons">0</strong></div>
+                </div>
+                <div class="stat-tile">
+                  <div class="stat-tile__label"><span>Cars</span><i class="fa-solid fa-car" aria-hidden="true"></i></div>
+                  <div class="stat-tile__live" id="d-live-cars">--</div>
+                  <div class="stat-tile__cum">Total: <strong id="d-cum-cars">0</strong></div>
+                </div>
+                <div class="stat-tile">
+                  <div class="stat-tile__label"><span>Motorcycles</span><i class="fa-solid fa-motorcycle" aria-hidden="true"></i></div>
+                  <div class="stat-tile__live" id="d-live-motorcycles">--</div>
+                  <div class="stat-tile__cum">Total: <strong id="d-cum-motorcycles">0</strong></div>
+                </div>
+                <div class="stat-tile">
+                  <div class="stat-tile__label"><span>Buses</span><i class="fa-solid fa-bus" aria-hidden="true"></i></div>
+                  <div class="stat-tile__live" id="d-live-buses">--</div>
+                  <div class="stat-tile__cum">Total: <strong id="d-cum-buses">0</strong></div>
+                </div>
+                <div class="stat-tile">
+                  <div class="stat-tile__label"><span>Trucks</span><i class="fa-solid fa-truck" aria-hidden="true"></i></div>
+                  <div class="stat-tile__live" id="d-live-trucks">--</div>
+                  <div class="stat-tile__cum">Total: <strong id="d-cum-trucks">0</strong></div>
+                </div>
+                <div class="stat-tile stat-tile--amb">
+                  <div class="stat-tile__label"><span>Ambulances</span><i class="fa-solid fa-truck-medical" aria-hidden="true"></i></div>
+                  <div class="stat-tile__live" id="d-live-ambulances">--</div>
+                  <div class="stat-tile__cum">Confirmed Passages: <strong id="d-cum-passages">0</strong></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Signal-Specific Ambulance Activity -->
+            <section class="dash-card dash-card--6" aria-label="Ambulance Activity">
+              <div class="dash-card__head">
+                <h2>Ambulance Detections &amp; Passages (This Signal)</h2>
+                <span class="badge badge--zero" id="dash-amb-count">0</span>
+              </div>
+              <ul class="dash-list" id="dash-amb-list">
+                <li class="dash-list__sub">No ambulance activity recorded for this signal.</li>
+              </ul>
+            </section>
+
+            <!-- Signal History -->
+            <section class="dash-card dash-card--6" aria-label="Signal History">
+              <div class="dash-card__head">
+                <h2>Signal History &amp; Events</h2>
+                <span class="badge badge--zero" id="dash-hist-count">0</span>
+              </div>
+              <ul class="dash-list" id="dash-hist-list">
+                <li class="dash-list__sub">No historical events for this signal yet.</li>
+              </ul>
+            </section>
+
+            <!-- Separate Admin Camera Assignment -->
+            <section class="dash-card dash-card--12" aria-label="Admin Camera Assignment">
+              <details class="dash-admin-details">
+                <summary>Admin Configuration: Reassign Physical Camera (CAM-001)</summary>
+                <p class="dash-list__sub" id="dash-admin-current">Loading current CAM-001 assignment...</p>
+                <div class="dash-admin-form">
+                  <div class="dash-field">
+                    <label for="admin-cam-inter">Intersection</label>
+                    <select id="admin-cam-inter"></select>
+                  </div>
+                  <div class="dash-field">
+                    <label for="admin-cam-signal">Traffic Signal</label>
+                    <select id="admin-cam-signal"></select>
+                  </div>
+                  <button class="btn btn--primary" id="admin-cam-assign-btn" type="button">
+                    <i class="fa-solid fa-video" aria-hidden="true"></i> Save CAM-001 Assignment
+                  </button>
+                </div>
+              </details>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="js/main.js?v=20261222"></script>
+  <script type="module" src="js/dashboard.js?v=20261222"></script>
+</body>
+</html>

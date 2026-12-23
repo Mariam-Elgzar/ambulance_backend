@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Login | EgyTraffic AI</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/auth.css" />
+</head>
+
+<body>
+  <div class="auth-bg" aria-hidden="true">
+    <span class="auth-bg__glow auth-bg__glow--a"></span>
+    <span class="auth-bg__glow auth-bg__glow--b"></span>
+  </div>
+
+  <svg
+    class="auth-scene"
+    viewBox="0 0 1200 760"
+    preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true"
+  >
+    <defs>
+      <linearGradient id="nightRoad" x2="0" y2="1">
+        <stop offset="0" stop-color="#173149" />
+        <stop offset="1" stop-color="#03070d" />
+      </linearGradient>
+
+      <linearGradient id="blueTrail">
+        <stop offset="0" stop-color="#246fc2" stop-opacity="0" />
+        <stop offset=".5" stop-color="#55b1ff" />
+        <stop offset="1" stop-color="#246fc2" stop-opacity="0" />
+      </linearGradient>
+
+      <filter id="roadGlow">
+        <feGaussianBlur stdDeviation="18" />
+      </filter>
+    </defs>
+
+    <!-- Soft curved horizon instead of block-shaped buildings -->
+    <path
+      class="auth-scene__horizon-glow"
+      d="M-40 420 C100 340 205 298 300 310
+         C385 321 420 372 505 370
+         C595 368 650 286 740 258
+         C828 231 895 270 960 345"
+    />
+    <path
+      class="auth-scene__horizon"
+      d="M-40 420 C100 340 205 298 300 310
+         C385 321 420 372 505 370
+         C595 368 650 286 740 258
+         C828 231 895 270 960 345"
+    />
+
+    <!-- Night road -->
+    <path d="M0 760 350 465H780L1200 760Z" fill="url(#nightRoad)" />
+    <path d="M0 760 420 466M1200 760 740 466" class="auth-scene__road-edge" />
+
+    <!-- Animated road markings -->
+    <path
+      d="M554 760 586 466M622 760 608 466"
+      class="auth-scene__lane"
+    />
+
+    <!-- Blue light trails -->
+    <path
+      d="M45 744 C220 660 335 560 500 475
+         M1160 744 C970 660 850 560 680 475"
+      class="auth-scene__trail-glow"
+    />
+    <path
+      d="M45 744 C220 660 335 560 500 475
+         M1160 744 C970 660 850 560 680 475"
+      class="auth-scene__trail"
+    >
+      <animate
+        attributeName="stroke-dashoffset"
+        from="0"
+        to="-96"
+        dur="2s"
+        repeatCount="indefinite"
+      />
+    </path>
+
+    <circle r="7" fill="#b8ddff">
+      <animateMotion
+        dur="6s"
+        repeatCount="indefinite"
+        path="M45 744 C220 660 335 560 500 475"
+      />
+    </circle>
+
+    <circle r="7" fill="#79bdff">
+      <animateMotion
+        dur="7s"
+        repeatCount="indefinite"
+        path="M1160 744 C970 660 850 560 680 475"
+      />
+    </circle>
+  </svg>
+
+  <main class="center-screen">
+    <section class="auth-promo" aria-label="EgyTraffic AI">
+      <div class="auth-promo__brand">
+        <div class="brand__logo">
+          <i class="fa-solid fa-traffic-light" aria-hidden="true"></i>
+        </div>
+        <div>
+          <div class="brand__name">EgyTraffic AI</div>
+          <div class="brand__sub">City Traffic Command</div>
+        </div>
+      </div>
+
+      <h1>A clearer view<br />of every journey.</h1>
+    </section>
+
+    <section class="card auth" aria-labelledby="auth-title">
+      <div id="auth-form-view">
+        <p class="auth__eyebrow">OPERATOR PORTAL</p>
+        <h2 class="auth__title" id="auth-title">Welcome</h2>
+        <p class="auth__lead">Sign in to your traffic control workspace.</p>
+
+        <form id="login-form" novalidate>
+          
+          <div class="auth-field">
+            <label for="email">Email address</label>
+            <div class="auth-input">
+              <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autocomplete="email"
+                placeholder="name@example.com"
+                required
+              />
+            </div>
+            <p class="auth-field__error" id="email-error" role="alert" hidden></p>
+          </div>
+
+          <div class="auth-field">
+            <label for="password">Password</label>
+            <div class="auth-input">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Your password"
+                required
+              />
+              <button
+                class="auth-input__toggle"
+                id="toggle-password"
+                type="button"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <i class="fa-solid fa-eye" aria-hidden="true"></i>
+              </button>
+            </div>
+            <p class="auth-field__hint" id="caps-hint" hidden>
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              Caps Lock is on
+            </p>
+            <p class="auth-field__error" id="password-error" role="alert" hidden></p>
+          </div>
+
+          <p class="auth__alert" id="form-error" role="alert" hidden></p>
+
+          <button class="btn btn--primary auth__submit" id="submit" type="submit">
+            <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+            <span id="submit-label">Sign in</span>
+          </button>
+        </form>
+
+        <p class="auth__demo" id="demo-hint" hidden>
+          Demo account:
+          <button class="auth__link" id="fill-demo" type="button">
+            use demo credentials
+          </button>
+        </p>
+      </div>
+
+      <div id="auth-session-view" hidden>
+        <p class="auth__eyebrow">OPERATOR PORTAL</p>
+        <h2 class="auth__title">Welcome</h2>
+        <p class="auth__lead">
+          Signed in as <strong id="session-name">-</strong><br />
+          <span id="session-email">-</span>
+        </p>
+
+        <div class="auth__actions">
+          <a class="btn btn--primary" href="map.html">
+            <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+            Open the live map
+          </a>
+          <button class="btn" id="logout" type="button">
+            <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+            Sign out
+          </button>
+        </div>
+      </div>
+
+      <div class="auth__security">
+        <span class="auth__signal" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </span>
+        <span>Secure operator access</span>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/login.js"></script>
+</body>
+</html>

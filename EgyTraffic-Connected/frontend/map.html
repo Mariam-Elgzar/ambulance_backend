@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Live Map | EgyTraffic AI</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/map.css" />
+  <link rel="stylesheet" href="css/ambulance.css" />
+  <script src="js/authGuard.js"></script>
+</head>
+<body data-page="map" data-title="Live Map" data-subtitle="Real-time emergency &amp; pedestrian traffic control">
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+
+      <main class="page page--map" id="page-map">
+        <div class="map-stage">
+        <div id="map" role="application" aria-label="Interactive real-time traffic map"></div>
+
+        <div class="map-toolbar" role="toolbar" aria-label="Map controls">
+          <div class="map-panel field">
+            <label class="field__label" for="city-select">City</label>
+            <select id="city-select"></select>
+          </div>
+
+          <div class="map-panel field">
+            <label class="field__label" for="signal-select">Locate signal</label>
+            <select id="signal-select"></select>
+          </div>
+
+          <button class="btn" id="follow-toggle" type="button" aria-pressed="false"
+                  title="Keep the camera on an active ambulance">
+            <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Follow
+          </button>
+
+          <button class="btn" id="sync-overpass" type="button"
+                  title="Detect real traffic lights in the current map view using OpenStreetMap Overpass API">
+            <i class="fa-solid fa-satellite-dish" aria-hidden="true"></i> Sync OSM Lights
+          </button>
+
+          <button class="btn" id="reset-view" type="button">
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset view
+          </button>
+
+          <button class="btn" id="toggle-tiles" type="button" aria-pressed="true"
+                  title="Switch between dark and light map tiles">
+            <i class="fa-solid fa-moon" aria-hidden="true"></i> Dark map
+          </button>
+
+          <button class="btn" id="toggle-panel" type="button" aria-pressed="false"
+                  aria-controls="ops-panel" title="Show or hide the live operations panel">
+            <i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i> Live feed
+            <span class="badge badge--zero" id="panel-badge">0</span>
+          </button>
+
+          <button class="btn" id="toolbar-full-video" type="button" aria-pressed="false"
+                  aria-controls="video-panel" title="Open live camera video panel on the right">
+            <i class="fa-solid fa-video" aria-hidden="true"></i> Full Video
+          </button>
+
+          <div class="map-panel live-pill" id="live-pill" role="status">
+            <span class="live-pill__dot" id="live-dot" aria-hidden="true"></span>
+            <span id="live-status-text">Connecting...</span>
+            <span id="signal-count">-</span>
+          </div>
+        </div>
+
+        <div class="map-status" id="map-status" role="status" aria-live="polite">
+          <span id="map-status-text">Loading live traffic data...</span>
+          <button class="btn" id="map-retry" type="button" hidden>Retry</button>
+        </div>
+
+        <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+        <div class="map-legend map-legend--compact" id="map-legend" role="group" aria-label="Traffic legend">
+          <span class="legend__item"><span class="dot dot--green"></span> Low Traffic</span>
+          <span class="legend__item"><span class="dot dot--yellow"></span> Moderate</span>
+          <span class="legend__item"><span class="dot dot--orange"></span> Heavy Congestion</span>
+          <span class="legend__item"><span class="dot dot--red"></span> Standstill</span>
+          <span class="legend__item"><span class="dot dot--gray"></span> Stale / Unknown</span>
+          <span class="legend__item"><span class="dot dot--ped"></span> Pedestrian Crossing</span>
+        </div>
+        </div>
+
+        <aside class="ops-panel" id="ops-panel" aria-label="Live operations">
+          <header class="ops-panel__head">
+            <div>
+              <h2 class="ops-panel__title">Live operations</h2>
+              <p class="ops-panel__sub" id="panel-summary">-</p>
+            </div>
+            <button class="btn btn--sm btn--icon" id="close-panel" type="button"
+                    aria-label="Close operations panel">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </header>
+
+          <div class="panel-tabs" role="tablist" aria-label="Operations panel">
+            <button class="panel-tab" id="tab-monitor" type="button" role="tab"
+                    data-tab="monitor" aria-selected="true" aria-controls="panel-monitor">
+              Monitor
+            </button>
+            <button class="panel-tab" id="tab-fleet" type="button" role="tab"
+                    data-tab="fleet" aria-selected="false" aria-controls="panel-fleet">
+              Ambulances <span class="badge badge--zero" id="tab-fleet-count">0</span>
+            </button>
+            <button class="panel-tab" id="tab-log" type="button" role="tab"
+                    data-tab="log" aria-selected="false" aria-controls="panel-log">
+              Activity <span class="badge badge--zero" id="tab-log-count">0</span>
+            </button>
+          </div>
+
+          <div class="tab-panel mon-panel" id="panel-monitor" role="tabpanel" aria-labelledby="tab-monitor">
+            <section class="mon-section">
+              <div class="mon-section__head">
+                <strong>Select Any Traffic Signal</strong>
+                <span class="pill pill--muted" id="mon-selected-badge">Live</span>
+              </div>
+              <div class="mon-form">
+                <label class="mon-label" for="mon-all-signals">Traffic Signal (All Intersections)</label>
+                <select id="mon-all-signals"></select>
+                <div class="mon-actions">
+                  <select id="mon-period" aria-label="Statistics period">
+                    <option value="today">Today</option>
+                    <option value="last_hour">Last Hour</option>
+                    <option value="session">Current Session</option>
+                    <option value="all">All Time</option>
+                  </select>
+                </div>
+                <p class="mon-meta" id="mon-cam-status">Camera: Checking...</p>
+              </div>
+            </section>
+
+            <section class="mon-section">
+              <div class="mon-section__head">
+                <strong>Selected Signal State</strong>
+                <span id="mon-sig-pill" class="pill pill--muted">UNKNOWN</span>
+              </div>
+              <dl class="mon-kv">
+                <dt>Signal / Intersection</dt><dd id="mon-sig-name">-</dd>
+                <dt>Phase / Mode</dt><dd id="mon-sig-phase">-</dd>
+                <dt>Remaining</dt><dd id="mon-sig-rem">--</dd>
+                <dt>Last State Update</dt><dd id="mon-sig-updated">--</dd>
+                <dt>Last Passage</dt><dd id="mon-sig-last-pass">None</dd>
+              </dl>
+            </section>
+
+            <section class="mon-section">
+              <div class="mon-section__head">
+                <strong>Camera Live Feed</strong>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <span class="pill pill--muted" id="mon-cam-stream-pill">No Camera</span>
+                  <button class="btn btn--sm" id="full-video-btn" type="button" title="Open Full Video panel on the right">
+                    <i class="fa-solid fa-expand" aria-hidden="true"></i> Full Video
+                  </button>
+                </div>
+              </div>
+              <div id="mon-cam-preview" class="mon-meta">No camera assigned to this signal.</div>
+              <img id="mon-cam-img" alt="Live camera stream" style="width:100%;border-radius:6px;margin-top:6px" hidden />
+            </section>
+
+            <section class="mon-section">
+              <div class="mon-section__head">
+                <strong>Live Traffic (Latest Observation)</strong>
+                <span class="pill pill--muted" id="mon-source-badge">Waiting AI</span>
+              </div>
+              <div class="mon-grid" id="mon-live-grid">
+                <div class="mon-card"><span>Persons</span><strong id="live-persons">--</strong></div>
+                <div class="mon-card"><span>Cars</span><strong id="live-cars">--</strong></div>
+                <div class="mon-card"><span>Motorcycles</span><strong id="live-motorcycles">--</strong></div>
+                <div class="mon-card"><span>Buses</span><strong id="live-buses">--</strong></div>
+                <div class="mon-card"><span>Trucks</span><strong id="live-trucks">--</strong></div>
+                <div class="mon-card mon-card--amb"><span>Ambulances</span><strong id="live-ambulances">--</strong></div>
+              </div>
+            </section>
+
+            <section class="mon-section">
+              <div class="mon-section__head">
+                <strong>Cumulative Detections &amp; Passages</strong>
+                <span class="mon-meta" id="mon-counting-note">Frame detections</span>
+              </div>
+              <dl class="mon-kv">
+                <dt>Total Persons Detected</dt><dd id="cum-persons">0</dd>
+                <dt>Total Cars</dt><dd id="cum-cars">0</dd>
+                <dt>Total Motorcycles</dt><dd id="cum-motorcycles">0</dd>
+                <dt>Total Buses</dt><dd id="cum-buses">0</dd>
+                <dt>Total Trucks</dt><dd id="cum-trucks">0</dd>
+                <dt>Confirmed Ambulance Passages</dt><dd id="cum-passages">0</dd>
+              </dl>
+            </section>
+
+            <section class="mon-section">
+              <div class="mon-section__head">
+                <strong>Signal History &amp; Ambulances</strong>
+              </div>
+              <ul class="mon-events" id="mon-recent-events">
+                <li class="mon-meta">No events recorded for this signal yet.</li>
+              </ul>
+            </section>
+
+            <details class="mon-section">
+              <summary class="mon-label" style="cursor:pointer">Admin: Reassign CAM-001 (<span id="mon-cam-version">v1</span>)</summary>
+              <div class="mon-form" style="margin-top:6px">
+                <select id="mon-intersection" aria-label="Admin Intersection"></select>
+                <select id="mon-signal" aria-label="Admin Signal"></select>
+                <button class="btn btn--sm btn--primary" id="mon-assign-btn" type="button">
+                  <i class="fa-solid fa-video" aria-hidden="true"></i> Save CAM-001 Assignment
+                </button>
+              </div>
+            </details>
+          </div>
+
+          <div class="tab-panel" id="panel-fleet" role="tabpanel" aria-labelledby="tab-fleet" hidden>
+            <p class="panel-empty" id="fleet-empty" hidden>
+              No active ambulances detected. Markers appear automatically when AI detects an ambulance.
+            </p>
+            <ul class="panel-list" id="fleet-list"></ul>
+          </div>
+
+          <div class="tab-panel" id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+            <p class="panel-empty" id="log-empty" hidden>
+              No operational events yet. Events appear as AI detections and signal changes arrive.
+            </p>
+            <ul class="panel-list" id="log-list"></ul>
+            <footer class="ops-panel__foot">
+              <span class="ops-panel__sub" id="passage-total-label">Passages: 0</span>
+              <button class="btn btn--sm" id="refresh-map" type="button">
+                <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Sync now
+              </button>
+            </footer>
+          </div>
+        </aside>
+
+        <aside class="video-panel" id="video-panel" aria-label="Live camera video feed" hidden>
+          <header class="video-panel__head">
+            <div>
+              <h2 class="video-panel__title" id="video-panel-title">Camera Live Video</h2>
+              <p class="video-panel__sub" id="video-panel-sub">Select a signal to view its camera feed</p>
+            </div>
+            <div class="video-panel__head-actions">
+              <span class="pill pill--muted" id="video-panel-status">No Camera</span>
+              <button class="btn btn--sm btn--icon" id="close-video-panel" type="button"
+                      aria-label="Close camera video panel" title="Close video panel">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+              </button>
+            </div>
+          </header>
+
+          <div class="video-panel__body">
+            <div class="video-panel__state" id="video-panel-state">
+              <i class="fa-solid fa-video-slash" aria-hidden="true"></i>
+              <p id="video-panel-state-text">No camera assigned to this signal.</p>
+            </div>
+            <img id="video-panel-img" class="video-panel__img" alt="Live traffic camera feed" hidden />
+          </div>
+
+          <footer class="video-panel__foot">
+            <span class="mon-meta" id="video-panel-meta">Stream inactive</span>
+            <button class="btn btn--sm" id="video-panel-reconnect" type="button">
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Reconnect
+            </button>
+          </footer>
+        </aside>
+      </main>
+    </div>
+  </div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/main.js?v=20261222"></script>
+  <script type="module" src="js/map.js?v=20261222"></script>
+</body>
+</html>

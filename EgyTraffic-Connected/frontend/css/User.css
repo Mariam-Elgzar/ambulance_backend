@@ -1,0 +1,150 @@
+/* ==========================================================================
+   EgyTraffic AI - signed-in user (sidebar) + small UI touches for app pages
+   Loaded after style.css on index.html, map.html and report.html.
+   ========================================================================== */
+
+/* ---------- User chip + sign out (sidebar footer) ---------- */
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.user-chip__avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, var(--primary), #6366f1);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px rgba(59, 130, 246, 0.5);
+}
+
+.user-chip__info {
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.user-chip__name,
+.user-chip__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-chip__name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.user-chip__email {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.nav__logout {
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.nav__logout:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+
+/* ---------- Small touches ---------- */
+
+/* Soft fade when a page opens. */
+.page {
+  animation: page-in 0.35s ease-out both;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Active page link glows a little. */
+.nav__link[aria-current="page"] {
+  box-shadow: inset 3px 0 0 var(--primary), 0 0 18px rgba(59, 130, 246, 0.12);
+}
+
+/* Brand logo: subtle breathing glow. */
+.brand__logo {
+  animation: logo-glow 3.2s ease-in-out infinite;
+}
+
+@keyframes logo-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+  50% {
+    box-shadow: 0 0 16px 2px rgba(59, 130, 246, 0.45);
+  }
+}
+
+/* Cards and buttons react to the mouse. */
+.card {
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.stat:hover,
+.rpt-breakdown .card:hover {
+  border-color: rgba(59, 130, 246, 0.55);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+/* Pulsing dot on the "Simulated data" badge. */
+.sim-badge i {
+  animation: badge-pulse 2s ease-in-out infinite;
+}
+
+@keyframes badge-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Nicer scrollbars (dark). */
+.page,
+.sidebar,
+.rpt-table-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .brand__logo,
+  .sim-badge i {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,1034 @@
+/* ==========================================================================
+   EgyTraffic AI - Map page styles
+   ========================================================================== */
+
+.page--map {
+  padding: 0;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+}
+
+.map-stage {
+  position: relative;
+  flex: 1 1 72%;
+  min-width: 0;
+  height: 100%;
+}
+
+/* Independent Right-Side Monitoring Panel (approx 28%, non-overlapping, own background) */
+.page--map .ops-panel {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: 28%;
+  min-width: 310px;
+  max-width: 430px;
+  height: 100%;
+  max-height: 100%;
+  flex: 0 0 auto;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  backdrop-filter: none;
+  z-index: 510;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.page--map .ops-panel[hidden] {
+  display: none;
+}
+
+.page--map .ops-panel .tab-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.page--map .mon-panel {
+  max-height: none;
+}
+
+.fleet-item.is-selected,
+.evt-item.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+@media (max-width: 960px) {
+  .page--map {
+    flex-direction: column;
+  }
+  .map-stage {
+    flex: 1 1 55%;
+    height: 55%;
+  }
+  .page--map .ops-panel {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: 45%;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+
+#map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #e5e3df;
+}
+
+/* Dark tiles: a CSS filter on the real OSM tiles (the data stays real) */
+#map.map--dark {
+  background: var(--bg);
+}
+
+#map.map--dark .leaflet-tile-pane,
+#map.map--dark .basemap-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.95) saturate(0.7);
+}
+
+/* ---------- Floating toolbar ---------- */
+
+.map-toolbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 500;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  pointer-events: none;
+  /* background-color: #166534; */
+}
+
+.map-toolbar > * {
+  pointer-events: auto;
+}
+
+.map-panel {
+  background: rgba(56, 87, 153, 0.195);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  backdrop-filter: blur(6px);
+  
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background-color: #0000003d;
+  
+  
+}
+
+.field__label {
+  font-size: 11px;
+  color: var(--muted);
+  color: #000000;
+  
+
+}
+
+.field select {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-width: 160px;
+  max-width: 240px;
+  background-color: #02120850;
+  cursor: pointer;
+
+  
+}
+
+.map-toolbar .btn {
+  background: rgba(22, 35, 61, 0.484);
+  /* background-color: aquamarine; */
+margin-bottom: 20px;
+}
+.map-toolbar .btn:hover {
+  background: var(--surface-2);
+  /* background-color: aquamarine; */
+  
+}
+
+.map-toolbar .btn[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  /* background-color: aquamarine; */
+  
+}
+
+.map-toolbar .btn--danger {
+  /* background: var(--red); */
+  /* border-color: var(--red); */
+  /* color: #fff; */
+  background-color: rgba(230, 11, 11, 0.604);
+
+}
+
+.map-toolbar .btn--danger:hover {
+  background: #dc2f2f;
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.live-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0);
+  }
+}
+
+/* ---------- Status overlay (loading / error) + toast ---------- */
+
+.map-status {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.map-status[hidden] {
+  display: none;
+}
+
+.map-status.is-error {
+  border-color: var(--red);
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 700;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+/* ---------- Legend ---------- */
+
+.map-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 40px;
+  z-index: 500;
+  font-size: 13px;
+  max-width: 250px;
+  max-height: calc(100% - 180px);
+  overflow-y: auto;
+}
+
+.map-legend summary {
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.map-legend summary::-webkit-details-marker {
+  display: none;
+}
+
+.legend__group {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.legend__title {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.legend__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend__tip {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.dot--red {
+  background: var(--red);
+}
+
+.dot--yellow {
+  background: var(--yellow);
+}
+
+.dot--green {
+  background: var(--green);
+}
+
+.bar {
+  width: 18px;
+  height: 6px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.bar--red {
+  background: var(--red);
+}
+
+.bar--yellow {
+  background: var(--yellow);
+}
+
+.bar--green {
+  background: var(--green);
+}
+
+/* Sample of a colored road in the legend */
+.legend__road {
+  width: 22px;
+  height: 5px;
+  border-radius: 3px;
+  border: 1px solid #0b1220;
+  box-sizing: content-box;
+  flex: none;
+}
+
+.legend__road--green {
+  background: var(--green);
+}
+
+.legend__road--yellow {
+  background: var(--yellow);
+}
+
+.legend__road--red {
+  background: var(--red);
+}
+
+/* ---------- Traffic signal marker (Leaflet divIcon) ---------- */
+
+.sig-icon {
+  background: none;
+  border: none;
+}
+
+.sig-wrap {
+  position: relative;
+  width: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.15s;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+}
+
+.sig-wrap:hover {
+  transform: scale(1.08);
+}
+
+/* Vertical traffic light: black housing, three lamps, a small hood over each lamp */
+.sig {
+  width: 22px;
+  height: 48px;
+  padding: 5px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(90deg, #0b0f17 0%, #1f2937 45%, #0b0f17 100%);
+  border: 2px solid #374151;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.sig__lamp {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  opacity: 0.22;
+  transition: opacity 0.3s, box-shadow 0.3s, filter 0.3s;
+  filter: saturate(0.7);
+}
+
+/* Hood (visor) above each lamp */
+.sig__lamp::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: -2.5px;
+  height: 6px;
+  border-radius: 8px 8px 0 0;
+  background: #0b0f17;
+  z-index: -1;
+}
+
+/* Glass highlight */
+.sig__lamp::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 1.5px;
+  width: 4px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.sig__lamp--r {
+  background: radial-gradient(circle at 35% 30%, #ff9a9a, #ef4444 55%, #991b1b);
+}
+
+.sig__lamp--y {
+  background: radial-gradient(circle at 35% 30%, #fff1a6, #fbbf24 55%, #b45309);
+}
+
+.sig__lamp--g {
+  background: radial-gradient(circle at 35% 30%, #a7f3b6, #22c55e 55%, #166534);
+}
+
+/* The lit lamp: clearly brighter, with a glow */
+.sig[data-state="RED"] .sig__lamp--r {
+  opacity: 1;
+  filter: none;
+  box-shadow: 0 0 10px 3px rgba(239, 68, 68, 0.9);
+}
+
+.sig[data-state="YELLOW"] .sig__lamp--y {
+  opacity: 1;
+  filter: none;
+  box-shadow: 0 0 10px 3px rgba(251, 191, 36, 0.9);
+}
+
+.sig[data-state="GREEN"] .sig__lamp--g {
+  opacity: 1;
+  filter: none;
+  box-shadow: 0 0 10px 3px rgba(34, 197, 94, 0.9);
+}
+
+.sig__pole {
+  display: none;
+  width: 5px;
+  height: 11px;
+  background: linear-gradient(90deg, #1f2937, #4b5563, #1f2937);
+  border-radius: 0 0 2px 2px;
+}
+
+/* The density bar is replaced by the colored roads (kept in the DOM for the data flow) */
+.sig__density {
+  display: none;
+}
+
+/* Pulsing ring = emergency priority is active at this intersection */
+.sig-wrap[data-mode="PRIORITY"]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  border: 3px solid var(--red);
+  pointer-events: none;
+  animation: sig-pulse 1.3s ease-out infinite;
+}
+
+@keyframes sig-pulse {
+  0% {
+    transform: scale(0.55);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+
+/* ---------- Road names and area name (light map) ---------- */
+
+.road-label-icon {
+  background: none;
+  border: none;
+}
+
+.road-label {
+  display: inline-block;
+  transform: translate(-50%, -50%);
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: #fff7dc;
+  border: 1px solid #d6b95a;
+  color: #1f2937;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.area-label {
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #1f2937;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff;
+  line-height: 1.25;
+}
+
+.area-label strong {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.area-label span {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ---------- Emergency priority route: red line with a moving glow ---------- */
+
+.prio-glow {
+  animation: prio-flame 1.4s ease-in-out infinite;
+}
+
+@keyframes prio-flame {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 3px rgba(255, 59, 48, 0.9));
+  }
+  50% {
+    filter: drop-shadow(0 0 9px rgba(255, 140, 0, 0.95));
+  }
+}
+
+.prio-flow {
+  animation: prio-dash 0.9s linear infinite;
+}
+
+@keyframes prio-dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prio-glow,
+  .prio-flow,
+  .sig-wrap[data-mode="PRIORITY"]::before {
+    animation: none;
+  }
+}
+
+/* ---------- Popups (dark theme) ---------- */
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.leaflet-popup-content {
+  margin: 14px 16px;
+  font-family: var(--font);
+}
+
+.popup__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.popup__location {
+  margin: 2px 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.popup__rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.popup__rows dt {
+  color: var(--muted);
+}
+
+.popup__rows dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.popup__note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.popup__alert {
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  font-size: 12px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.pill--green {
+  color: var(--green);
+}
+
+.pill--yellow {
+  color: var(--yellow);
+}
+
+.pill--red {
+  color: var(--red);
+}
+
+/* ---------- Leaflet control tweaks ---------- */
+
+.leaflet-bar a {
+  background: var(--surface);
+  color: var(--text);
+  border-bottom-color: var(--border);
+}
+
+.leaflet-bar a:hover {
+  background: var(--surface-2);
+}
+
+@media (max-width: 700px) {
+  .field select {
+    min-width: 130px;
+  }
+}
+/* ---------- Compact traffic legend (bottom-left, like the reference) ---------- */
+
+.map-legend--compact {
+  left: 12px;
+  bottom: 12px;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.map-legend--compact .dot {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  box-sizing: border-box;
+}
+
+/* The light map needs a light background behind the tiles while they load */
+#map:not(.map--dark) {
+  background: #e8eaed;
+}
+
+/* ---------- Live signal countdown + pedestrian / legend extensions ---------- */
+
+.sig__countdown {
+  margin-top: 2px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.sig__countdown[data-state="RED"] {
+  border-color: rgba(239, 68, 68, 0.75);
+}
+
+.sig__countdown[data-state="YELLOW"] {
+  border-color: rgba(234, 179, 8, 0.75);
+}
+
+.sig__countdown[data-state="GREEN"] {
+  border-color: rgba(34, 197, 94, 0.75);
+}
+
+.sig__passages {
+  margin-top: 2px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(30, 58, 138, 0.92);
+  border: 1px solid rgba(96, 165, 250, 0.65);
+  color: #e0f2fe;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sig__passages[hidden] {
+  display: none;
+}
+
+.sig-wrap[data-mode="PEDESTRIAN"]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  border-radius: 50%;
+  border: 3px solid #38bdf8;
+  pointer-events: none;
+  animation: sig-pulse 1.5s ease-out infinite;
+}
+
+.popup__alert--ped {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.dot--orange {
+  background: #f97316;
+}
+
+.dot--gray {
+  background: #64748b;
+}
+
+.dot--ped {
+  background: #38bdf8;
+}
+
+.pill--orange {
+  color: #fb923c;
+}
+
+.pill--muted {
+  color: var(--muted);
+}
+
+/* ---------- Live Traffic Monitor Tab ---------- */
+
+.mon-panel {
+  overflow-y: auto;
+  max-height: calc(100vh - 230px);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mon-section {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  padding: 9px 10px;
+}
+
+.mon-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.mon-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mon-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mon-form select {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.mon-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.mon-actions select {
+  flex: 1;
+}
+
+.mon-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 2px 0 0;
+}
+
+.mon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mon-card {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mon-card span {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.mon-card strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mon-card--amb {
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+.mon-kv {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.mon-kv dt {
+  color: var(--muted);
+}
+
+.mon-kv dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mon-events {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.mon-events li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.45);
+}
+
+/* ---------- Right-Side Split Camera Video Panel ---------- */
+
+.video-panel {
+  width: clamp(340px, 38vw, 620px);
+  flex-shrink: 0;
+  height: 100%;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  z-index: 520;
+}
+
+.video-panel[hidden] {
+  display: none;
+}
+
+.video-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.video-panel__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.video-panel__sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.video-panel__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.video-panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #050914;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.video-panel__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.video-panel__state {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.video-panel__state[hidden] {
+  display: none;
+}
+
+.video-panel__state i {
+  font-size: 28px;
+  opacity: 0.7;
+}
+
+.video-panel__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 900px) {
+  .page--map {
+    flex-direction: column;
+  }
+  .video-panel {
+    width: 100%;
+    height: 44vh;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}

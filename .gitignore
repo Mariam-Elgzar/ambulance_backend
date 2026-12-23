@@ -68,3 +68,12 @@ tmp/
 # === Coverage ===
 .coverage.*
 coverage.xml
+
+# Docker generated files
+docker-data/
+.docker/
+*.tar
+
+ambulance.db-shm
+ambulance.db-wal
+dict
