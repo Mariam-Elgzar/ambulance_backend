@@ -509,12 +509,24 @@ class AIConnectionStatusOut(BaseModel):
 
 
 class TrafficClassCountsIn(BaseModel):
-    persons: Optional[int] = Field(None, ge=0, le=100000)
-    cars: Optional[int] = Field(None, ge=0, le=100000)
-    motorcycles: Optional[int] = Field(None, ge=0, le=100000)
-    buses: Optional[int] = Field(None, ge=0, le=100000)
-    trucks: Optional[int] = Field(None, ge=0, le=100000)
-    ambulances: Optional[int] = Field(None, ge=0, le=100000)
+    persons: Optional[int] = Field(
+        None, ge=0, le=100000, validation_alias=AliasChoices("persons", "person", "people")
+    )
+    cars: Optional[int] = Field(
+        None, ge=0, le=100000, validation_alias=AliasChoices("cars", "car")
+    )
+    motorcycles: Optional[int] = Field(
+        None, ge=0, le=100000, validation_alias=AliasChoices("motorcycles", "motorcycle", "motorbike")
+    )
+    buses: Optional[int] = Field(
+        None, ge=0, le=100000, validation_alias=AliasChoices("buses", "bus")
+    )
+    trucks: Optional[int] = Field(
+        None, ge=0, le=100000, validation_alias=AliasChoices("trucks", "truck")
+    )
+    ambulances: Optional[int] = Field(
+        None, ge=0, le=100000, validation_alias=AliasChoices("ambulances", "ambulance")
+    )
 
 
 class TrafficDetectionItemIn(BaseModel):
@@ -522,10 +534,18 @@ class TrafficDetectionItemIn(BaseModel):
         ...,
         min_length=1,
         max_length=32,
-        validation_alias=AliasChoices("class", "object_class", "label"),
+        validation_alias=AliasChoices("class", "object_class", "label", "class_name", "name"),
     )
     track_id: Optional[str] = Field(None, max_length=64)
     confidence: Optional[float] = Field(None, ge=0.0, le=1.0)
+
+    @field_validator("track_id", mode="before")
+    @classmethod
+    def coerce_track_id(cls, v: object) -> Optional[str]:
+        if v is None:
+            return None
+        s = str(v).strip()
+        return s or None
 
 
 class MonitoringSessionStartIn(BaseModel):
@@ -584,6 +604,18 @@ class AITrafficStatsIn(BaseModel):
         if not cleaned:
             raise ValueError("camera_id cannot be empty")
         return cleaned
+
+    @field_validator("source", mode="before")
+    @classmethod
+    def normalize_source(cls, v: object) -> str:
+        if v is None:
+            return "ai"
+        s = str(v).strip().lower()
+        if s in ("simulated", "sim", "simulator"):
+            return "simulated"
+        if s in ("ai", "yolo", "camera", "live", "model", "webcam", "rtsp"):
+            return "ai"
+        return s
 
     @field_validator("timestamp")
     @classmethod

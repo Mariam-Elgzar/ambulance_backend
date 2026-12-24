@@ -124,6 +124,7 @@ class CameraFrameHub:
         self._frames: dict[str, bytes] = {}
         self._meta: dict[str, dict[str, Any]] = {}
         self._subscribers: dict[str, Set[asyncio.Queue]] = {}
+        self._session_cache: dict[str, dict[str, Any]] = {}
         self._max_queue_size = max_queue_size
 
     def publish_frame(
@@ -225,10 +226,54 @@ class CameraFrameHub:
         if subs:
             subs.discard(q)
 
+    def get_cached_session(self, camera_id: str) -> Optional[dict[str, Any]]:
+        return self._session_cache.get(camera_id.strip().upper())
+
+    def set_cached_session(
+        self,
+        camera_id: str,
+        session_uid: str,
+        source_type: str,
+        now: Optional[datetime] = None,
+    ) -> None:
+        key = camera_id.strip().upper()
+        self._session_cache[key] = {
+            "session_uid": session_uid,
+            "source_type": source_type,
+            "last_db_flush_at": now or _utcnow_naive(),
+            "pending_frames": 0,
+        }
+
+    def record_frame_for_db_flush(
+        self,
+        camera_id: str,
+        now: Optional[datetime] = None,
+        interval_seconds: float = 2.5,
+        max_pending: int = 30,
+    ) -> tuple[bool, int]:
+        """Increment pending frame count; return (True, pending) when DB flush is due."""
+        key = camera_id.strip().upper()
+        entry = self._session_cache.get(key)
+        if not entry:
+            return True, 1
+        now = now or _utcnow_naive()
+        entry["pending_frames"] = int(entry.get("pending_frames", 0)) + 1
+        elapsed = (now - entry["last_db_flush_at"]).total_seconds()
+        if elapsed >= interval_seconds or entry["pending_frames"] >= max_pending:
+            pending = entry["pending_frames"]
+            entry["pending_frames"] = 0
+            entry["last_db_flush_at"] = now
+            return True, pending
+        return False, 0
+
+    def invalidate_session(self, camera_id: str) -> None:
+        self._session_cache.pop(camera_id.strip().upper(), None)
+
     def reset(self) -> None:
         self._frames.clear()
         self._meta.clear()
         self._subscribers.clear()
+        self._session_cache.clear()
 
 
 realtime_hub = RealTimeHub()

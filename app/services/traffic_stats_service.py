@@ -539,7 +539,7 @@ def process_traffic_stats(
             events_to_publish,
         )
 
-    if payload.counts is None and not payload.detections:
+    if payload.counts is None and payload.detections is None:
         raise HTTPException(
             status_code=422,
             detail="Either counts or detections must be provided",

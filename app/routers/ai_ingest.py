@@ -302,6 +302,23 @@ def list_cameras(
     return db.query(models.Camera).order_by(models.Camera.camera_id).all()
 
 
+def _fast_validate_frame_bytes(raw_bytes: bytes, img_type: str) -> bool:
+    """Fast header + trailer sanity check to avoid per-frame CPU decode."""
+    if img_type == "jpg":
+        return (
+            len(raw_bytes) >= 4
+            and raw_bytes[:3] == b"\xff\xd8\xff"
+            and b"\xff\xd9" in raw_bytes[-16:]
+        )
+    if img_type == "png":
+        return (
+            len(raw_bytes) >= 24
+            and raw_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+            and b"IEND" in raw_bytes[-16:]
+        )
+    return False
+
+
 @router.post("/cameras/{camera_id}/frame")
 async def ingest_camera_frame(
     camera_id: str,
@@ -340,31 +357,63 @@ async def ingest_camera_frame(
         raise HTTPException(status_code=400, detail="Empty camera frame payload")
     if len(raw_bytes) > settings.MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Frame exceeds max allowed size")
-    if _detect_image_type(raw_bytes[:16]) is None:
+    img_type = _detect_image_type(raw_bytes[:16])
+    if img_type is None or not _fast_validate_frame_bytes(raw_bytes, img_type):
         raise HTTPException(status_code=400, detail="Frame must be valid JPEG or PNG bytes")
 
-    # Decode-verify actual image bytes so corrupted frames are rejected
-    try:
-        from io import BytesIO
-        from PIL import Image
+    # Run full Pillow verify only on the first frame of a stream to keep hot-path latency <1ms
+    _, existing_meta = camera_frame_hub.get_latest(cam_key)
+    if existing_meta is None:
+        try:
+            from io import BytesIO
+            from PIL import Image
 
-        with Image.open(BytesIO(raw_bytes)) as img:
-            img.verify()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Corrupted or unreadable image frame")
+            with Image.open(BytesIO(raw_bytes)) as img:
+                img.verify()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Corrupted or unreadable image frame")
 
     now = models.utcnow()
-    cam = db.query(models.Camera).filter(models.Camera.camera_id == cam_key).first()
-    if cam is None and cam_key == "CAM-001":
-        cam = ensure_default_camera(db, cam_key)
-    if cam is not None:
-        cam.last_seen_at = now
-
-    sess, sess_events = resolve_session_for_camera(
-        cam_key, explicit_session_id, source_type, db
+    sess_events: list[dict] = []
+    cached = camera_frame_hub.get_cached_session(cam_key)
+    cache_valid = (
+        cached is not None
+        and (explicit_session_id is None or explicit_session_id == cached["session_uid"])
+        and (source_type is None or source_type == cached["source_type"])
     )
-    sess.frame_count = (sess.frame_count or 0) + 1
-    db.commit()
+
+    if cache_valid and cached is not None:
+        session_uid = cached["session_uid"]
+        resolved_source_type = cached["source_type"]
+        should_flush, pending = camera_frame_hub.record_frame_for_db_flush(cam_key, now)
+        if should_flush:
+            db.query(models.Camera).filter(models.Camera.camera_id == cam_key).update(
+                {"last_seen_at": now}
+            )
+            db.query(models.MonitoringSession).filter(
+                models.MonitoringSession.session_uid == session_uid
+            ).update(
+                {
+                    "frame_count": models.MonitoringSession.frame_count + pending,
+                    "last_activity_at": now,
+                }
+            )
+            db.commit()
+    else:
+        cam = db.query(models.Camera).filter(models.Camera.camera_id == cam_key).first()
+        if cam is None and cam_key == "CAM-001":
+            cam = ensure_default_camera(db, cam_key)
+        if cam is not None:
+            cam.last_seen_at = now
+
+        sess, sess_events = resolve_session_for_camera(
+            cam_key, explicit_session_id, source_type, db
+        )
+        sess.frame_count = (sess.frame_count or 0) + 1
+        db.commit()
+        session_uid = sess.session_uid
+        resolved_source_type = sess.source_type
+        camera_frame_hub.set_cached_session(cam_key, session_uid, resolved_source_type, now)
 
     # Camera frame streaming is tracked independently from AI model inference health.
     meta = camera_frame_hub.publish_frame(cam_key, raw_bytes, source=source)
@@ -383,8 +432,8 @@ async def ingest_camera_frame(
     return {
         "status": "ok",
         "camera_id": cam_key,
-        "session_id": sess.session_uid,
-        "source_type": sess.source_type,
+        "session_id": session_uid,
+        "source_type": resolved_source_type,
         "frame_seq": meta["frame_seq"],
         "bytes": meta["bytes"],
         "received_at": meta["received_at"].isoformat(),
@@ -408,6 +457,7 @@ async def start_ai_session(
         )
         db.commit()
         db.refresh(sess)
+    camera_frame_hub.invalidate_session(sess.camera_id)
     await publish_many(events)
     return sess
 
@@ -422,6 +472,7 @@ async def stop_ai_session(
         sess, events = stop_monitoring_session(session_id, db)
         db.commit()
         db.refresh(sess)
+    camera_frame_hub.invalidate_session(sess.camera_id)
     await publish_many(events)
     return sess
 

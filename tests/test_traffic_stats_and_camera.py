@@ -751,3 +751,55 @@ def test_multi_intersection_priority_handoff_and_restoration(client, db, ai_head
     assert inter2.is_emergency_mode is False
     assert inter2.phase_state == "normal"
     assert db.query(models.AmbulancePassage).count() == 2
+
+
+def test_traffic_stats_live_stream_flexible_payloads(client, db, ai_headers):
+    _seed_two_intersections(db)
+
+    # Empty detections list (0 objects in live frame) must succeed, not 422
+    r_empty = client.post(
+        "/ai/traffic-stats",
+        headers=ai_headers,
+        json={"camera_id": "CAM-001", "source_type": "live", "detections": []},
+    )
+    assert r_empty.status_code == 200
+    assert r_empty.json()["counts"]["cars"] == 0
+
+    # Integer track_id and non-canonical source="yolo" must succeed
+    r_int_track = client.post(
+        "/ai/traffic-stats",
+        headers=ai_headers,
+        json={
+            "camera_id": "CAM-001",
+            "source": "yolo",
+            "counting_mode": "track_id",
+            "detections": [
+                {"class": "car", "track_id": 101, "confidence": 0.92},
+                {"class": "person", "track_id": 202, "confidence": 0.88},
+            ],
+        },
+    )
+    assert r_int_track.status_code == 200
+    assert r_int_track.json()["counts"]["cars"] == 1
+    assert r_int_track.json()["counts"]["persons"] == 1
+    assert r_int_track.json()["source"] == "ai"
+
+    # Singular count keys (person, car, etc.) must map cleanly
+    r_singular = client.post(
+        "/ai/traffic-stats",
+        headers=ai_headers,
+        json={
+            "camera_id": "CAM-001",
+            "counts": {
+                "person": 3,
+                "car": 5,
+                "motorcycle": 2,
+                "bus": 1,
+                "truck": 1,
+                "ambulance": 1,
+            },
+        },
+    )
+    assert r_singular.status_code == 200
+    c = r_singular.json()["counts"]
+    assert (c["persons"], c["cars"], c["motorcycles"], c["buses"], c["trucks"], c["ambulances"]) == (3, 5, 2, 1, 1, 1)
